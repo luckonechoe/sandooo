@@ -57,64 +57,80 @@ impl Executor {
             .private_key
             .parse::<LocalWallet>()
             .unwrap()
-            .with_chain_id(1 as u64);
+            .with_chain_id(env.chain_id as u64);
 
         let identity = env
             .identity_key
             .parse::<LocalWallet>()
             .unwrap()
-            .with_chain_id(1 as u64);
+            .with_chain_id(env.chain_id as u64);
 
-        let relay_url = Url::parse("https://relay.flashbots.net").unwrap();
+        let relay_url = Url::parse(&env.flashbots_relay_url).unwrap();
 
         let client = SignerMiddleware::new(
             FlashbotsMiddleware::new(provider.clone(), relay_url.clone(), identity.clone()),
             owner.clone(),
         );
 
-        // The endpoints here will gracefully fail if it doesn't work
+        // The endpoints here will gracefully fail if it doesn't work.
+        // Allow overriding via ENV `BUILDER_URLS` as comma-separated name=url pairs.
         let mut builder_urls = HashMap::new();
-        builder_urls.insert(
-            "flashbots".to_string(),
-            Url::parse("https://relay.flashbots.net").unwrap(),
-        );
-        builder_urls.insert(
-            "beaverbuild".to_string(),
-            Url::parse("https://rpc.beaverbuild.org").unwrap(),
-        );
-        builder_urls.insert(
-            "rsync".to_string(),
-            Url::parse("https://rsync-builder.xyz").unwrap(),
-        );
-        builder_urls.insert(
-            "titanbuilder".to_string(),
-            Url::parse("https://rpc.titanbuilder.xyz").unwrap(),
-        );
-        builder_urls.insert(
-            "builder0x69".to_string(),
-            Url::parse("https://builder0x69.io").unwrap(),
-        );
-        builder_urls.insert("f1b".to_string(), Url::parse("https://rpc.f1b.io").unwrap());
-        builder_urls.insert(
-            "lokibuilder".to_string(),
-            Url::parse("https://rpc.lokibuilder.xyz").unwrap(),
-        );
-        builder_urls.insert(
-            "eden".to_string(),
-            Url::parse("https://api.edennetwork.io/v1/rpc").unwrap(),
-        );
-        builder_urls.insert(
-            "penguinbuild".to_string(),
-            Url::parse("https://rpc.penguinbuild.org").unwrap(),
-        );
-        builder_urls.insert(
-            "gambit".to_string(),
-            Url::parse("https://builder.gmbit.co/rpc").unwrap(),
-        );
-        builder_urls.insert(
-            "idcmev".to_string(),
-            Url::parse("https://rpc.idcmev.xyz").unwrap(),
-        );
+        if env.builder_urls.trim().is_empty() {
+            builder_urls.insert(
+                "flashbots".to_string(),
+                Url::parse(&env.flashbots_relay_url).unwrap(),
+            );
+            builder_urls.insert(
+                "beaverbuild".to_string(),
+                Url::parse("https://rpc.beaverbuild.org").unwrap(),
+            );
+            builder_urls.insert(
+                "rsync".to_string(),
+                Url::parse("https://rsync-builder.xyz").unwrap(),
+            );
+            builder_urls.insert(
+                "titanbuilder".to_string(),
+                Url::parse("https://rpc.titanbuilder.xyz").unwrap(),
+            );
+            builder_urls.insert(
+                "builder0x69".to_string(),
+                Url::parse("https://builder0x69.io").unwrap(),
+            );
+            builder_urls.insert(
+                "f1b".to_string(),
+                Url::parse("https://rpc.f1b.io").unwrap(),
+            );
+            builder_urls.insert(
+                "lokibuilder".to_string(),
+                Url::parse("https://rpc.lokibuilder.xyz").unwrap(),
+            );
+            builder_urls.insert(
+                "eden".to_string(),
+                Url::parse("https://api.edennetwork.io/v1/rpc").unwrap(),
+            );
+            builder_urls.insert(
+                "penguinbuild".to_string(),
+                Url::parse("https://rpc.penguinbuild.org").unwrap(),
+            );
+            builder_urls.insert(
+                "gambit".to_string(),
+                Url::parse("https://builder.gmbit.co/rpc").unwrap(),
+            );
+            builder_urls.insert(
+                "idcmev".to_string(),
+                Url::parse("https://rpc.idcmev.xyz").unwrap(),
+            );
+        } else {
+            for pair in env.builder_urls.split(',') {
+                let parts: Vec<&str> = pair.splitn(2, '=').collect();
+                if parts.len() == 2 {
+                    let name = parts[0].trim().to_string();
+                    if let Ok(url) = Url::parse(parts[1].trim()) {
+                        builder_urls.insert(name, url);
+                    }
+                }
+            }
+        }
 
         Self {
             provider,
