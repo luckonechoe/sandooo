@@ -15,10 +15,27 @@ pub struct Env {
     pub telegram_chat_id: String,
     pub use_alert: bool,
     pub debug: bool,
+    pub chain_id: u64,
+    pub flashbots_relay_url: String,
+    pub builder_urls: String,
 }
 
 impl Env {
     pub fn new() -> Self {
+        // Safe parses with defaults
+        let use_alert = get_env("USE_ALERT").parse::<bool>().unwrap_or(false);
+        let debug = get_env("DEBUG").parse::<bool>().unwrap_or(false);
+        let chain_id = get_env("CHAIN_ID").parse::<u64>().unwrap_or(1);
+
+        // Allow overriding Flashbots relay and builder URLs via env
+        // `FLASHBOTS_RELAY_URL` defaults to official relay
+        // `BUILDER_URLS` format: name=url,name=url
+        let flashbots_relay_url = {
+            let v = get_env("FLASHBOTS_RELAY_URL");
+            if v.is_empty() { String::from("https://relay.flashbots.net") } else { v }
+        };
+        let builder_urls = get_env("BUILDER_URLS");
+
         Env {
             https_url: get_env("HTTPS_URL"),
             wss_url: get_env("WSS_URL"),
@@ -27,8 +44,11 @@ impl Env {
             identity_key: get_env("IDENTITY_KEY"),
             telegram_token: get_env("TELEGRAM_TOKEN"),
             telegram_chat_id: get_env("TELEGRAM_CHAT_ID"),
-            use_alert: get_env("USE_ALERT").parse::<bool>().unwrap(),
-            debug: get_env("DEBUG").parse::<bool>().unwrap(),
+            use_alert,
+            debug,
+            chain_id,
+            flashbots_relay_url,
+            builder_urls,
         }
     }
 }
